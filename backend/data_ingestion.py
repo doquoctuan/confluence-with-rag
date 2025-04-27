@@ -80,32 +80,39 @@ class DataIngestion:
                 )
         
         # Get and process attachments
-        # attachments = self.confluence.get_page_attachments(page_id)
-        # for attachment in attachments:
-        #     attachment_id = attachment['id']
-        #     file_path = self.confluence.download_attachment(attachment_id, self.download_path)
+        attachments = self.confluence.get_page_attachments(page_id)
+        for attachment in attachments:
+            attachment_id = attachment['id']
+            attachment_title = attachment['title']
+            attachment_download_url = attachment['_links']['download']
+            file_path = self.confluence.download_attachment(
+                attachment_id, 
+                attachment_title, 
+                attachment_download_url, 
+                self.download_path + "/" + page_id)
             
-        #     # Process attachment content based on file type
-        #     attachment_text = DocumentProcessor.process_attachment(file_path)
+            # Process attachment content based on file type
+            attachment_text = DocumentProcessor.process_attachment(file_path)
             
-        #     if attachment_text:
-        #         # Chunk the attachment content
-        #         chunks = self.chunker.chunk_document(
-        #             attachment_text,
-        #             metadata={
-        #                 'id': attachment_id,
-        #                 'title': attachment['title'],
-        #                 'type': 'attachment',
-        #                 'page_id': page_id,
-        #                 'file_path': file_path
-        #             }
-        #         )
+            if attachment_text:
+                # Chunk the attachment content
+                chunks = self.chunker.chunk_document(
+                    attachment_text,
+                    metadata={
+                        'id': attachment_id,
+                        'title': attachment['title'],
+                        'type': 'attachment',
+                        'page_id': page_id,
+                        'file_path': file_path,
+                        'url': self.confluence.base_url.rstrip('/') + attachment_download_url,
+                    }
+                )
                 
-        #         # Generate embeddings and store in DB
-        #         for chunk in chunks:
-        #             embedding = self.embedding_generator.generate_embedding(chunk.text)
-        #             self.db.store_document(
-        #                 text=chunk.text,
-        #                 embedding=embedding,
-        #                 metadata=chunk.metadata
-        #             )
+                # Generate embeddings and store in DB
+                for chunk in chunks:
+                    embedding = self.embedding_generator.generate_embedding(chunk.text)
+                    self.db.store_document(
+                        text=chunk.text,
+                        embedding=embedding,
+                        metadata=chunk.metadata
+                    )

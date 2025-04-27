@@ -40,13 +40,16 @@ class ConfluenceConnector:
         response.raise_for_status()
         return response.json()["results"]
     
-    def download_attachment(self, attachment_id: str, download_path: str) -> str:
+    def download_attachment(self, attachment_id, attachment_title, attachment_download_url: str, download_path: str) -> str:
         """Download a specific attachment"""
-        url = f"{self.base_url}/rest/api/content/{attachment_id}/download"
+        url = f"{self.base_url}/{attachment_download_url}"
         response = requests.get(url, headers=self.headers)
         response.raise_for_status()
         
-        file_path = os.path.join(download_path, response.headers.get('filename', f"attachment_{attachment_id}"))
+        # Create download directory if it doesn't exist
+        os.makedirs(download_path, exist_ok=True)
+        
+        file_path = os.path.join(download_path, response.headers.get('filename', f"{attachment_id}_{attachment_title}"))
         with open(file_path, 'wb') as f:
             f.write(response.content)
         

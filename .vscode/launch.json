@@ -5,12 +5,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python Debugger: Current File with Arguments",
+            "name": "Ingest Data",
             "type": "debugpy",
             "request": "launch",
-            "program": "${file}",
+            "program": "${workspaceFolder}/backend/ingest.py",
             "console": "integratedTerminal",
-            "args": "--page 2523138 --chunk-size 200 --chunk-overlap 0"
+            "args": "--page 98476 --chunk-size 200 --chunk-overlap 0 --download-path ./backend/attachments"
         }
     ]
 }
