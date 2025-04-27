@@ -24,11 +24,11 @@ class ConfluenceConnector:
         url = f"{self.base_url}/rest/api/space/{space_key}/content"
         response = requests.get(url, headers=self.headers)
         response.raise_for_status()
-        return response.json()["results"]
+        return response.json()["page"]["results"]
     
     def get_page_content(self, page_id: str) -> Dict[str, Any]:
         """Get the content of a specific page"""
-        url = f"{self.base_url}/rest/api/content/{page_id}?expand=body.storage"
+        url = f"{self.base_url}/rest/api/content/{page_id}?expand=body.storage,version.when"
         response = requests.get(url, headers=self.headers)
         response.raise_for_status()
         return response.json()

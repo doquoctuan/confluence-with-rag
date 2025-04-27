@@ -28,14 +28,28 @@ class DataIngestion:
     def ingest_all_spaces(self):
         """Ingest all spaces from Confluence"""
         spaces = self.confluence.get_spaces()
-        for space in spaces:
-            self.ingest_space(space['key'])
+        total_spaces = len(spaces)
+        print(f"Starting ingestion of all {total_spaces} Confluence spaces...")
+        
+        for i, space in enumerate(spaces, 1):
+            space_key = space['key']
+            space_name = space.get('name', 'Unknown')
+            print(f"\n[{i}/{total_spaces}] Processing space: {space_name} (Key: {space_key})")
+            self.ingest_space(space_key)
+            
+        print(f"\nCompleted ingestion of all {total_spaces} Confluence spaces.")
     
     def ingest_space(self, space_key: str):
         """Ingest a specific space"""
         pages = self.confluence.get_pages_in_space(space_key)
-        for page in pages:
+        total_pages = len(pages)
+        print(f"Ingesting space '{space_key}' with {total_pages} pages...")
+        
+        for i, page in enumerate(pages, 1):
+            print(f"[{i}/{total_pages}] Processing page: {page.get('title', 'Unknown title')} (ID: {page['id']})")
             self.ingest_page(page['id'])
+            
+        print(f"Completed ingestion of space '{space_key}' - {total_pages} pages processed.")
     
     def ingest_page(self, page_id: str):
         """Ingest a specific page and its attachments"""
@@ -51,7 +65,8 @@ class DataIngestion:
                     'id': processed_page['id'],
                     'title': processed_page['title'],
                     'type': 'page',
-                    'url': processed_page['url']
+                    'url': self.confluence.base_url.rstrip('/') + processed_page['url'],
+                    'last_modified': processed_page['last_modified']
                 }
             )
             

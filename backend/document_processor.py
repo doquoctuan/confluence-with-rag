@@ -28,7 +28,7 @@ class DocumentProcessor:
                 'type': 'page',
                 'url': page_data['_links']['webui'],
                 'content': clean_text,
-                'last_modified': page_data.get('lastModified', {}).get('when', '')
+                'last_modified': page_data['version']['when']
             }
         return None
     

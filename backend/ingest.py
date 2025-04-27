@@ -8,13 +8,10 @@ load_dotenv()
 
 def main():
     parser = argparse.ArgumentParser(description='Ingest Confluence content for RAG system')
-    parser.add_argument('--base-url', help='Confluence base URL', 
-                       default=os.getenv('CONFLUENCE_BASE_URL'))
-    parser.add_argument('--username', help='Confluence username', 
-                       default=os.getenv('CONFLUENCE_USERNAME'))
-    parser.add_argument('--api-token', help='Confluence API token', 
-                       default=os.getenv('CONFLUENCE_API_TOKEN'))
-    parser.add_argument('--download-path', default='./backend/attachments', help='Path to download attachments')
+    parser.add_argument('--base-url', help='Confluence base URL', default=os.getenv('CONFLUENCE_BASE_URL'))
+    parser.add_argument('--username', help='Confluence username', default=os.getenv('CONFLUENCE_USERNAME'))
+    parser.add_argument('--api-token', help='Confluence API token', default=os.getenv('CONFLUENCE_API_TOKEN'))
+    parser.add_argument('--download-path', default='./attachments', help='Path to download attachments')
     parser.add_argument('--space', help='Specific space key to ingest, omit to ingest all spaces')
     parser.add_argument('--page', help='Specific page ID to ingest')
     parser.add_argument('--chunk-size', type=int, default=1000, help='Size of each document chunk')
