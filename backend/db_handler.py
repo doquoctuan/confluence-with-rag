@@ -2,7 +2,6 @@ import psycopg2
 import json
 from psycopg2.extras import execute_values
 from typing import List, Dict, Any
-from dotenv import load_dotenv
 import os
 
 class PostgresVectorDB:
@@ -12,7 +11,6 @@ class PostgresVectorDB:
     
     def get_connection(self):
         """Get a connection to the database"""
-        load_dotenv()
         self.connection_params = {
             "host": os.getenv("DB_HOST"),
             "port": int(os.getenv("DB_PORT", 5432)),
@@ -85,7 +83,7 @@ class PostgresVectorDB:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT id, text, metadata, embedding <=> %s AS distance
+                    SELECT id, text, metadata, embedding <=> %s::vector AS distance
                     FROM documents
                     ORDER BY distance ASC
                     LIMIT %s
@@ -98,7 +96,7 @@ class PostgresVectorDB:
                     {
                         'id': row[0],
                         'text': row[1],
-                        'metadata': json.loads(row[2]),
+                        'metadata': row[2],
                         'distance': row[3]
                     }
                     for row in results
