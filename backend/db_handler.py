@@ -85,10 +85,11 @@ class PostgresVectorDB:
                     """
                     SELECT id, text, metadata, embedding <=> %s::vector AS distance
                     FROM documents
+                    WHERE embedding <=> %s::vector <= 0.35
                     ORDER BY distance ASC
                     LIMIT %s
                     """,
-                    (query_embedding, limit)
+                    (query_embedding, query_embedding, limit)
                 )
                 results = cur.fetchall()
                 
