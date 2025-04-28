@@ -16,6 +16,21 @@ class DocumentProcessor:
         return text
     
     @staticmethod
+    def process_json_document(document: Dict[str, Any]) -> Dict[str, Any]:
+        """Process a document from a JSON file and extract clean text"""
+        if 'BODY' in document:
+            html_content = document['BODY']
+            clean_text = DocumentProcessor.clean_html_content(html_content)
+            
+            return {
+                'title': document.get('TITLE', 'Untitled'),
+                'space_key': document.get('SPACEKEY', 'Unknown'),
+                'content': clean_text,
+                'source': 'json_import'
+            }
+        return None
+    
+    @staticmethod
     def process_confluence_page(page_data: Dict[str, Any]) -> Dict[str, Any]:
         """Process a Confluence page and extract clean text"""
         if 'body' in page_data and 'storage' in page_data['body']:

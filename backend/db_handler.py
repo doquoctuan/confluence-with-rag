@@ -93,7 +93,7 @@ class PostgresVectorDB:
                 )
                 results = cur.fetchall()
                 
-                return [
+                documents = [
                     {
                         'id': row[0],
                         'text': row[1],
@@ -102,3 +102,100 @@ class PostgresVectorDB:
                     }
                     for row in results
                 ]
+                
+                if documents and len(documents) > 0:
+                    # Get the most similar document (first in the list)
+                    base_document = documents[0]
+                    # Get the full document by combining all related chunks
+                    complete_document = self.get_complete_document(base_document)
+                    return [complete_document]
+                
+                return documents
+    
+    def get_complete_document(self, base_doc: Dict[str, Any]) -> Dict[str, Any]:
+        """Retrieve all chunks belonging to the same document and combine them"""
+        try:
+            metadata = base_doc['metadata']
+            if isinstance(metadata, str):
+                metadata = json.loads(metadata)
+            
+            # Extract document identifiers
+            doc_identifiers = {}
+            for key in ['space_key', 'title', 'source']:
+                if key in metadata:
+                    doc_identifiers[key] = metadata[key]
+            
+            if not doc_identifiers:
+                return base_doc
+                
+            # Get all chunks of the same document
+            all_chunks = self.get_document_chunks(doc_identifiers)
+            
+            # If no additional chunks were found, return the original
+            if not all_chunks or len(all_chunks) <= 1:
+                return base_doc
+                
+            # Combine all chunks into a complete document
+            combined_text = self.combine_chunks(all_chunks)
+            
+            # Return a document with the combined text
+            result = base_doc.copy()
+            result['text'] = combined_text
+            result['is_complete_document'] = True
+            result['chunk_count'] = len(all_chunks)
+            
+            return result
+        except Exception as e:
+            print(f"Error getting complete document: {str(e)}")
+            return base_doc
+    
+    def get_document_chunks(self, doc_identifiers: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Get all chunks belonging to the same document"""
+        query_conditions = []
+        query_params = []
+        
+        for key, value in doc_identifiers.items():
+            query_conditions.append(f"metadata->>'%s' = %%s")
+            query_params.append(key)
+            query_params.append(value)
+        
+        if not query_conditions:
+            return []
+            
+        query_where = " AND ".join(query_conditions)
+        query_where = query_where.replace("%s", "{}").format(*(["%s"] * len(doc_identifiers)))
+        
+        with self.get_connection() as conn:
+            with conn.cursor() as cur:
+                query = f"""
+                SELECT id, text, metadata, created_at
+                FROM documents
+                WHERE {query_where}
+                ORDER BY metadata->>'chunk_index' ASC NULLS LAST
+                """
+                
+                cur.execute(query, query_params[1::2])  # Skip the keys, only use values
+                results = cur.fetchall()
+                
+                return [
+                    {
+                        'id': row[0],
+                        'text': row[1],
+                        'metadata': row[2] if isinstance(row[2], dict) else json.loads(row[2]),
+                        'created_at': row[3]
+                    }
+                    for row in results
+                ]
+    
+    def combine_chunks(self, chunks: List[Dict[str, Any]]) -> str:
+        """Combine multiple chunks into a single document"""
+        # Sort chunks by their index if available
+        sorted_chunks = sorted(
+            chunks, 
+            key=lambda x: int(x['metadata'].get('chunk_index', 0)) 
+                if isinstance(x['metadata'], dict) 
+                else int(json.loads(x['metadata']).get('chunk_index', 0))
+        )
+        
+        # Combine the text of all chunks
+        return "\n\n".join(chunk['text'] for chunk in sorted_chunks)

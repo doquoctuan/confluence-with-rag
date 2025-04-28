@@ -1,10 +1,11 @@
 import os
-from typing import List, Dict, Any
+from typing import Optional
 from confluence_connector import ConfluenceConnector
 from document_processor import DocumentProcessor
 from document_chunker import DocumentChunker
 from embedding_generator import EmbeddingGenerator
 from db_handler import PostgresVectorDB
+import json
 
 class DataIngestion:
     def __init__(
@@ -80,31 +81,94 @@ class DataIngestion:
                 )
         
         # Get and process attachments
-        attachments = self.confluence.get_page_attachments(page_id)
-        for attachment in attachments:
-            attachment_id = attachment['id']
-            attachment_title = attachment['title']
-            attachment_download_url = attachment['_links']['download']
-            file_path = self.confluence.download_attachment(
-                attachment_id, 
-                attachment_title, 
-                attachment_download_url, 
-                self.download_path + "/" + page_id)
+        # attachments = self.confluence.get_page_attachments(page_id)
+        # for attachment in attachments:
+        #     attachment_id = attachment['id']
+        #     attachment_title = attachment['title']
+        #     attachment_download_url = attachment['_links']['download']
+        #     file_path = self.confluence.download_attachment(
+        #         attachment_id, 
+        #         attachment_title, 
+        #         attachment_download_url, 
+        #         self.download_path + "/" + page_id)
             
-            # Process attachment content based on file type
-            attachment_text = DocumentProcessor.process_attachment(file_path)
+        #     # Process attachment content based on file type
+        #     attachment_text = DocumentProcessor.process_attachment(file_path)
             
-            if attachment_text:
-                # Chunk the attachment content
+        #     if attachment_text:
+        #         # Chunk the attachment content
+        #         chunks = self.chunker.chunk_document(
+        #             attachment_text,
+        #             metadata={
+        #                 'id': attachment_id,
+        #                 'title': attachment['title'],
+        #                 'type': 'attachment',
+        #                 'page_id': page_id,
+        #                 'file_path': file_path,
+        #                 'url': self.confluence.base_url.rstrip('/') + attachment_download_url,
+        #             }
+        #         )
+                
+        #         # Generate embeddings and store in DB
+        #         for chunk in chunks:
+        #             embedding = self.embedding_generator.generate_embedding(chunk.text)
+        #             self.db.store_document(
+        #                 text=chunk.text,
+        #                 embedding=embedding,
+        #                 metadata=chunk.metadata
+        #             )
+    
+    def ingest_from_json(self, json_path: str, space_filter: Optional[str] = None):
+        """
+        Ingest data from a JSON file containing Confluence exported data
+        
+        Args:
+            json_path: Path to the JSON file
+            space_filter: If provided, only ingest pages from this space
+        """
+        # Check if file exists
+        if not os.path.exists(json_path):
+            raise FileNotFoundError(f"JSON file not found at: {json_path}")
+        
+        # Load JSON data
+        print(f"Loading data from {json_path}...")
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        # Count total pages to process
+        if space_filter:
+            filtered_data = [item for item in data if item.get('SPACEKEY') == space_filter]
+            total_pages = len(filtered_data)
+            print(f"Found {total_pages} pages in space {space_filter}")
+        else:
+            total_pages = len(data)
+            print(f"Found {total_pages} pages in JSON file")
+        
+        # Process each page in the JSON data
+        for idx, page in enumerate(data):
+            # Skip if space filter is provided and doesn't match
+            if space_filter and page.get('SPACEKEY') != space_filter:
+                continue
+            
+            # Extract page data
+            title = page.get('TITLE', 'Untitled')
+            space_key = page.get('SPACEKEY', 'Unknown')
+            
+            # Simple progress indication
+            progress = (idx + 1) / total_pages * 100
+            print(f"Processing page {idx+1}/{total_pages} ({progress:.1f}%): {title} in space {space_key}")
+            
+            # Process the document (chunk and store in the database)
+            processed_page = DocumentProcessor.process_json_document(page)
+
+            if processed_page:
+                # Chunk the page content
                 chunks = self.chunker.chunk_document(
-                    attachment_text,
+                    processed_page['content'], 
                     metadata={
-                        'id': attachment_id,
-                        'title': attachment['title'],
-                        'type': 'attachment',
-                        'page_id': page_id,
-                        'file_path': file_path,
-                        'url': self.confluence.base_url.rstrip('/') + attachment_download_url,
+                        'space_key': processed_page['space_key'],
+                        'title': processed_page['title'],
+                        'source': processed_page['source']
                     }
                 )
                 
@@ -116,3 +180,6 @@ class DataIngestion:
                         embedding=embedding,
                         metadata=chunk.metadata
                     )
+
+        print(f"Completed processing {total_pages} pages from JSON file")
+        
